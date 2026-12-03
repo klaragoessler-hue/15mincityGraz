@@ -45,16 +45,16 @@ PROCESSED.mkdir(parents=True, exist_ok=True)
 
 # Alle Dateien, die zwischen den Notebooks weitergegeben werden.
 # Ein Notebook SCHREIBT eine Datei, ein späteres LIEST sie.
-DATEIEN = {
-    "bezirke_csv": RAW / "bezirke_bevoelkerung.csv",            # von 00
+DATA = {
+    "districts_csv": RAW / "districts_population.csv",            # von 00
     "speeds": PROCESSED / "speeds.csv",                         # von 01
-    "supermaerkte": PROCESSED / "supermaerkte.gpkg",            # von 02
-    "netz": PROCESSED / "walk_network_graz.graphml",            # von 03
-    "bezirke": PROCESSED / "bezirke.gpkg",                      # von 03
-    "wohngebaeude": PROCESSED / "wohngebaeude.gpkg",            # von 03
-    "ergebnis_gebaeude": PROCESSED / "ergebnis_gebaeude.gpkg",  # von 04
-    "ergebnis_modelle": PROCESSED / "ergebnis_modelle.csv",     # von 04
-    "sensitivitaet": PROCESSED / "sensitivitaet.csv",           # von 04
+    "supermarkets": PROCESSED / "supermarkets.gpkg",            # von 02
+    "network": PROCESSED / "walk_network_graz.graphml",            # von 03
+    "districts": PROCESSED / "districts.gpkg",                      # von 03
+    "residential_buildings": PROCESSED / "residential_buildings.gpkg",            # von 03
+    "results_buildings": PROCESSED / "results_buildings.gpkg",  # von 04
+    "results_models": PROCESSED / "results_models.csv",     # von 04
+    "sensitivity": PROCESSED / "sensitivity.csv",           # von 04
 }
 
 # ----------------------------------------------------------------------------
@@ -66,8 +66,8 @@ CRS = "EPSG:32633"
 
 # Untersuchungsgebiet: Stadt Graz. Für Wegenetz und Supermärkte zusätzlich 2 km Puffer,
 # damit Supermärkte knapp hinter der Stadtgrenze (Seiersberg, Raaba ...) mitzählen.
-ORT = "Graz, Austria"
-PUFFER_M = 2000
+PLACE = "Graz, Austria"
+BUFFER_M = 2000
 
 # ----------------------------------------------------------------------------
 # MODELL-EINSTELLUNGEN
@@ -75,21 +75,21 @@ PUFFER_M = 2000
 # Zeitpunkte für die Öffnungszeiten: ein normaler Dienstag (kein Feiertag).
 # Paper: 17:00 und 06:00. In Österreich hat um 06:00 fast nichts offen -> 07:00.
 # Der Schlüssel ("17", "07") taucht in Spaltennamen auf: offen_17, dist_07 ...
-ZEITPUNKTE = {
+TIMEPOINTS = {
     "17": datetime(2026, 11, 10, 17, 0),
     "07": datetime(2026, 11, 10, 7, 0),
 }
 
-# Supermärkte OHNE Öffnungszeiten in OSM:
+# Supermärkte OHNE Öffnungszeiten in OSM: WH = Without
 #   False -> gelten als geschlossen (vorsichtig)   True -> gelten als offen (großzügig)
-OH_FEHLT_ALS_OFFEN = False
+WH_MISSES_AS_OPEN = False
 
 # Verteilung der Bezirksbevölkerung auf Wohngebäude:
 #   "flaeche" -> proportional zur Grundfläche   "gleich" -> jedes Gebäude gleich viele
-GEWICHTUNG = "flaeche"
+WEIGHT = "area"
 
 # Gehzeit-Grenzen für die Auswertung in Minuten (wie im Paper)
-GRENZEN_MIN = [10, 15, 20]
+BORDERS_MIN = [10, 15, 20]
 
 # Messdaten der Gehgeschwindigkeiten (Original-Repo der Autor:innen, Apache 2.0)
 SPEED_URL = ("https://raw.githubusercontent.com/DigitalGeographyLab/"
@@ -117,49 +117,49 @@ OVERPASS_SERVER = [
 
 # *args / **kwargs nehmen beliebig viele weitere Argumente an und reichen sie
 # unverändert an die OSMnx-Funktion weiter (z. B. das Polygon und tags={...}).
-def osm_laden(funktion, *args, versuche_pro_server=2, **kwargs):
+def osm_load(function, *args, attempts_per_server=2, **kwargs):
     """Ruft eine OSMnx-Downloadfunktion auf und wiederholt sie bei Serverfehlern.
 
-    Beispiel:  osm_laden(ox.features_from_polygon, polygon, tags={"shop": "supermarket"})
+    Beispiel:  osm_load(ox.features_from_polygon, polygon, tags={"shop": "supermarket"})
     """
-    letzter_fehler = None
+    last_error = None
     for server in OVERPASS_SERVER:
         ox.settings.overpass_url = server
         # Nur der Hauptserver hat den Status-Endpunkt, über den OSMnx Wartezeiten abfragt
         ox.settings.overpass_rate_limit = server.startswith("https://overpass-api.de")
-        for versuch in range(versuche_pro_server):
+        for attempt in range(attempts_per_server):
             try:
-                return funktion(*args, **kwargs)
-            except Exception as fehler:       # Serverfehler, Zeitüberschreitung ...
-                letzter_fehler = fehler
-                print(f"  OSM-Server {server} nicht erreichbar ({type(fehler).__name__}),"
-                      " neuer Versuch ...")
+                return function(*args, **kwargs)
+            except Exception as error:       # Serverfehler, Zeitüberschreitung ...
+                last_error = error
+                print(f"  OSM-Server {server} not available ({type(error).__name__}),"
+                      " next attempt ...")
                 # Wartezeit wächst mit jedem Versuch: 15 s, 30 s, ...
-                time.sleep(15 * (versuch + 1))
+                time.sleep(15 * (attempt + 1))
     # Alle Server und Versuche erfolglos -> den letzten Fehler anzeigen
-    raise letzter_fehler
+    raise last_error
 
 
-def untersuchungsgebiet():
-    """Stadtgrenze von Graz (aus OSM) und das Gebiet mit Puffer.
+def study_area():
+    """city borders of Graz (from OSM) and the area with buffer.
 
-    Rückgabe:
-        graz       GeoDataFrame der Stadtgrenze im Projekt-CRS (EPSG:32633)
-        graz_wgs   Polygon der Stadt in WGS84    -> für OSM-Downloads im Stadtgebiet
-        gebiet_wgs Polygon Stadt + Puffer, WGS84 -> für Downloads mit Puffer
-    (OSMnx erwartet Polygone für Downloads in WGS84 = Längen-/Breitengrad.)
+    Return:
+        graz       GeoDataFrame of the city borders in the project-CRS (EPSG:32633)
+        graz_wgs   Polygon of the city in WGS84    -> for OSM-Downloads in the city area
+        area_wgs Polygon city + buffer, WGS84 -> for OSM-Downloads with buffer
+    (OSMnx expects Polygons for Downloads in WGS84 = Longitude/Latitude.)
     """
-    graz = ox.geocode_to_gdf(ORT).to_crs(CRS)
-    gebiet = graz.buffer(PUFFER_M)               # Puffer in Metern -> geht nur im Meter-CRS
+    graz = ox.geocode_to_gdf(PLACE).to_crs(CRS)
+    gebiet = graz.buffer(BUFFER_M)               # Puffer in Metern -> geht nur im Meter-CRS
     graz_wgs = graz.to_crs(4326).geometry.iloc[0]
-    gebiet_wgs = gebiet.to_crs(4326).iloc[0]
-    return graz, graz_wgs, gebiet_wgs
+    area_wgs = gebiet.to_crs(4326).iloc[0]
+    return graz, graz_wgs, area_wgs
 
 
-def pruefe_eingabe(schluessel, notebook):
+def check_input(key, notebook):
     """Bricht mit einer verständlichen Meldung ab, wenn eine Eingabedatei fehlt."""
-    datei = DATEIEN[schluessel]
-    if not datei.exists():
+    file = DATA[key]
+    if not file.exists():
         raise FileNotFoundError(
-            f"{datei.name} fehlt. Bitte zuerst Notebook {notebook} ausführen.")
-    return datei
+            f"{file.name} fehlt. Bitte zuerst Notebook {notebook} ausführen.")
+    return file

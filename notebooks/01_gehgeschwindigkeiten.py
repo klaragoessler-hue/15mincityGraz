@@ -17,8 +17,9 @@ def _():
 
     import pandas as pd
 
-    from einstellungen import DATEIEN, RAW, SPEED_URL
-    return DATEIEN, RAW, SPEED_URL, mo, pd, urllib
+    from einstellungen import DATA, RAW, SPEED_URL
+    #öffnet unser git repository
+    return DATA, RAW, SPEED_URL, mo, pd, urllib
 
 
 @app.cell
@@ -83,7 +84,7 @@ def _(RAW, SPEED_URL, pd, urllib):
     # Beim ersten Lauf von GitHub herunterladen und in data/raw/ speichern,
     # danach nur noch die lokale Datei lesen.
     # Dictionary {"Dry": Tabelle, "Winter": Tabelle}
-    messungen_roh = {}
+    measurement_raw = {}
     for _name in ["Dry", "Winter"]:
         _f = RAW / f"Walking_speed_measurements_EW_CH_{_name}.csv"
         if not _f.exists():
@@ -91,96 +92,97 @@ def _(RAW, SPEED_URL, pd, urllib):
             urllib.request.urlretrieve(SPEED_URL + _f.name, _f)
         # skiprows=1: In Zeile 1 steht nur ein Titel, die Spaltennamen erst in Zeile 2.
         # encoding="latin-1": Die Dateien sind nicht UTF-8 (Sonderzeichen in den Notizen).
-        messungen_roh[_name] = pd.read_csv(_f, sep=";", skiprows=1, encoding="latin-1")
+        measurement_raw[_name] = pd.read_csv(_f, sep=";", skiprows=1, encoding="latin-1")
 
     # Ein Blick in die Daten: jede Zeile ist eine gemessene Person
     # .head() zeigt die ersten 5 Zeilen
-    messungen_roh["Winter"].head()
-    return (messungen_roh,)
+    measurement_raw["Winter"].head()
+    return (measurement_raw,)
 
 
 @app.cell
-def _(messungen_roh):
+def _(measurement_raw):
     # ------------------------------------------------------------------
     # 2. FILTERN UND BEREINIGEN
     # ------------------------------------------------------------------
     # Nur Erwachsene und Ältere, wie im Paper.
     # df[bedingung] behält nur die Zeilen, in denen die Bedingung True ist.
     # .isin([...]) ist True, wenn der Wert in der Liste vorkommt.
-    messung_trocken = messungen_roh["Dry"][messungen_roh["Dry"]["Age"].isin(["Adult", "Elderly"])]
-    messung_winter = messungen_roh["Winter"][
-        messungen_roh["Winter"]["Age"].isin(["Adult", "Elderly"])
+    measurement_dry = measurement_raw["Dry"][measurement_raw["Dry"]["Age"].isin(["Adult", "Elderly"])]
+    measurement_winter = measurement_raw["Winter"][
+        measurement_raw["Winter"]["Age"].isin(["Adult", "Elderly"])
     ].copy()
 
     # Straßenzustand vereinheitlichen: Leerzeichen weg, alles klein geschrieben.
     # Dadurch werden "Compact Snow" und "Compact snow" zu EINER Kategorie.
-    messung_winter["Zustand"] = messung_winter["Condition"].str.strip().str.lower()
+    measurement_winter["Condition"] = measurement_winter["Condition"].str.strip().str.lower()
+    #hier wird ein Fehler ausgebessert.
 
     # Kontrolle: Wie viele Messungen pro Gruppe und Zustand? (vgl. Tabelle 1 im Paper)
     # groupby = in Gruppen aufteilen, size() = Zeilen je Gruppe zählen,
     # unstack() = die zweite Gruppierung (Zustand) als Spalten darstellen
-    messung_winter.groupby(["Age", "Zustand"]).size().unstack()
-    return messung_trocken, messung_winter
+    measurement_winter.groupby(["Age", "Condition"]).size().unstack()
+    return measurement_dry, measurement_winter
 
 
 @app.cell
-def _(messung_trocken, messung_winter, messungen_roh, pd):
+def _(measurement_dry, measurement_raw, measurement_winter, pd):
     # ------------------------------------------------------------------
     # 3. DIE VIER GESCHWINDIGKEITEN BERECHNEN
     # ------------------------------------------------------------------
     _v = "Speed (km/h)"
     # groupby("Age")[spalte].mean() = Mittelwert der Geschwindigkeit je Altersgruppe
     # Ergebnis ist eine Reihe mit den Einträgen "Adult" und "Elderly"
-    _trocken = messung_trocken.groupby("Age")[_v].mean()
-    _pro_zustand = messung_winter.groupby(["Age", "Zustand"])[_v].mean()   # 3 Werte je Gruppe
-    _winter = _pro_zustand.groupby("Age").mean()                         # Mittel dieser 3
+    _dry = measurement_dry.groupby("Age")[_v].mean()
+    _pro_condition = measurement_winter.groupby(["Age", "Condition"])[_v].mean()   # 3 Werte je Gruppe
+    _winter = _pro_condition.groupby("Age").mean()                         # Mittel dieser 3
 
     # float(...) macht aus dem pandas-Wert eine normale Zahl, round(..., 2) rundet
     SPEEDS_KMH = {
-        "erw_trocken": round(float(_trocken["Adult"]), 2),
-        "alt_trocken": round(float(_trocken["Elderly"]), 2),
-        "erw_winter": round(float(_winter["Adult"]), 2),
-        "alt_winter": round(float(_winter["Elderly"]), 2),
+        "ad_dry": round(float(_dry["Adult"]), 2),
+        "old_dry": round(float(_dry["Elderly"]), 2),
+        "ad_winter": round(float(_winter["Adult"]), 2),
+        "old_winter": round(float(_winter["Elderly"]), 2),
     }
 
     # --- Nachrechnen, wie die Werte im ORIGINALCODE entstanden sein könnten ------
     # OHNE Vereinheitlichung (4 Kategorien). Erwachsene: Mittel der 4 Mittelwerte,
     # Ältere: Mittel der 4 MEDIANE. Genau das ergibt 4,81 bzw. 3,89 km/h.
-    _roh = messungen_roh["Winter"][messungen_roh["Winter"]["Age"].isin(["Adult", "Elderly"])]
-    # _roh.Age ist dasselbe wie _roh["Age"] (Kurzschreibweise für Spalten)
-    _code_erw = _roh[_roh.Age == "Adult"].groupby("Condition")[_v].mean().mean()
-    _code_alt = _roh[_roh.Age == "Elderly"].groupby("Condition")[_v].median().mean()
+    _raw = measurement_raw["Winter"][measurement_raw["Winter"]["Age"].isin(["Adult", "Elderly"])]
+    # _raw.Age ist dasselbe wie _raw["Age"] (Kurzschreibweise für Spalten)
+    _code_ad = _raw[_raw.Age == "Adult"].groupby("Condition")[_v].mean().mean()
+    _code_old = _raw[_raw.Age == "Elderly"].groupby("Condition")[_v].median().mean()
 
-    vergleich_speeds = pd.DataFrame({
-        "Gruppe": ["Erwachsene trocken", "Ältere trocken", "Erwachsene Winter", "Ältere Winter"],
-        "unser Wert (km/h)": list(SPEEDS_KMH.values()),
-        "Paper (Tabelle 1 / Text)": ["5.15", "4.26", "Mittel der 3 Zustände", "Mittel der 3 Zustände"],
-        "Originalcode (km/h)": [5.15, 4.26, 4.81, 3.89],
-        "Code nachgerechnet (4 Kategorien)": ["", "", f"{_code_erw:.3f}", f"{_code_alt:.3f}"],
-        "Anzahl Messungen": [
+    comparison_speeds = pd.DataFrame({
+        "Group": ["Adult Dry", "Elderly Dry", "Adult Winter", "Elderly Winter"],
+        "our value (km/h)": list(SPEEDS_KMH.values()),
+        "Paper (Table 1 / Text)": ["5.15", "4.26", "mean of the 3 Conditions", "median of the 3 Conditions"],
+        "original code (km/h)": [5.15, 4.26, 4.81, 3.89],
+        "code calculated (4 categories)": ["", "", f"{_code_ad:.3f}", f"{_code_old:.3f}"],
+        "number of measurements": [
             # (Spalte == Wert) ergibt True/False; .sum() zählt die True = Anzahl Messungen
-            int((messung_trocken.Age == "Adult").sum()),
-            int((messung_trocken.Age == "Elderly").sum()),
-            int((messung_winter.Age == "Adult").sum()),
-            int((messung_winter.Age == "Elderly").sum()),
+            int((measurement_dry.Age == "Adult").sum()),
+            int((measurement_dry.Age == "Elderly").sum()),
+            int((measurement_winter.Age == "Adult").sum()),
+            int((measurement_winter.Age == "Elderly").sum()),
         ],
     })
-    vergleich_speeds
-    return SPEEDS_KMH, vergleich_speeds
+    comparison_speeds
+    return (SPEEDS_KMH,)
 
 
 @app.cell
-def _(DATEIEN, SPEEDS_KMH, pd):
+def _(DATA, SPEEDS_KMH, pd):
     # ------------------------------------------------------------------
     # 4. SPEICHERN -> Eingabe für Notebook 04
     # ------------------------------------------------------------------
     # list(dictionary) = Liste der Schlüssel, .values() = die Werte dazu
-    speeds_tabelle = pd.DataFrame({"schluessel": list(SPEEDS_KMH),
+    speeds_table = pd.DataFrame({"key": list(SPEEDS_KMH),
                                    "kmh": list(SPEEDS_KMH.values())})
-    speeds_tabelle.to_csv(DATEIEN["speeds"], sep=";", index=False)
-    print("Gespeichert:", DATEIEN["speeds"])
-    speeds_tabelle
-    return (speeds_tabelle,)
+    speeds_table.to_csv(DATA["speeds"], sep=";", index=False)
+    print("saved:", DATA["speeds"])
+    speeds_table
+    return
 
 
 if __name__ == "__main__":
