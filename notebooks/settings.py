@@ -1,27 +1,18 @@
 """
-GEMEINSAME EINSTELLUNGEN für alle Notebooks (00 bis 05).
+settings for all notebooks.
 
-WARUM eine eigene Datei?
-Vier Leute arbeiten an verschiedenen Notebooks. Damit am Ende alles zusammenpasst,
-müssen alle mit denselben Werten rechnen: gleiches Koordinatensystem, gleiche
-Zeitpunkte, gleiche Dateinamen. Diese Werte stehen deshalb NUR HIER.
-Jedes Notebook holt sie sich mit z. B.:
 
-    from einstellungen import CRS, ZEITPUNKTE, DATEIEN
+Notebooks and their outputs
 
-Wer hier etwas ändert, ändert es für alle -> vorher in der Gruppe absprechen!
-
-ÜBERSICHT: Welches Notebook macht was und übergibt welche Datei?
-
-    00_bevoelkerung_bezirke.py  -> data/raw/bezirke_bevoelkerung.csv
-    01_gehgeschwindigkeiten.py  -> data/processed/speeds.csv
-    02_supermaerkte.py          -> data/processed/supermaerkte.gpkg
-    03_netz_bevoelkerung.py     -> data/processed/walk_network_graz.graphml
-                                   data/processed/bezirke.gpkg
-                                   data/processed/wohngebaeude.gpkg
-    04_erreichbarkeit.py        -> data/processed/ergebnis_gebaeude.gpkg
-       (braucht 01, 02, 03)        data/processed/ergebnis_modelle.csv
-                                   data/processed/sensitivitaet.csv
+    00_population_per_district.py    -> data/raw/districts_population.csv
+    01_walking_speeds.py             -> data/processed/speeds.csv
+    02_supermarkets.py               -> data/processed/supermarkets.gpkg
+    03_population_network.py         -> data/processed/walk_network_graz.graphml
+                                        data/processed/districts.gpkg
+                                        data/processed/residential_buildings.gpkg
+    04_accessibility.py             ->  data/processed/results_buildings.gpkg
+                                        data/processed/results_models.csv
+                                        data/processed/sensitivity.csv
 """
 import time
 from datetime import datetime
@@ -32,29 +23,27 @@ import osmnx as ox
 # ----------------------------------------------------------------------------
 # ORDNER
 # ----------------------------------------------------------------------------
-# Diese Datei liegt in <repo>/notebooks/ -> der Repo-Ordner ist eine Ebene höher.
-# __file__ = Pfad dieser Datei; .resolve() = vollständiger Pfad;
-# .parent = übergeordneter Ordner (1x: notebooks/, 2x: Repo-Ordner)
+# This file is located in <repo>/notebooks/ -> the repo folder is one level up.
+# __file__ = path of this file; .resolve() = full (absolute) path;
+# .parent = parent folder (1x: notebooks/, 2x: repo folder)
 ROOT = Path(__file__).resolve().parent.parent
-RAW = ROOT / "data" / "raw"              # Rohdaten (nicht im Git, außer kleiner CSV)
-PROCESSED = ROOT / "data" / "processed"  # Zwischen- und Endergebnisse (nicht im Git)
-# Ordner anlegen, falls sie fehlen (parents=True: auch Zwischenordner,
-# exist_ok=True: kein Fehler, wenn es sie schon gibt)
+RAW = ROOT / "data" / "raw"              # raw data (osm data stored locally)
+PROCESSED = ROOT / "data" / "processed"  # results, also stored locally
 RAW.mkdir(parents=True, exist_ok=True)
 PROCESSED.mkdir(parents=True, exist_ok=True)
 
 # Alle Dateien, die zwischen den Notebooks weitergegeben werden.
 # Ein Notebook SCHREIBT eine Datei, ein späteres LIEST sie.
 DATA = {
-    "districts_csv": RAW / "districts_population.csv",            # von 00
-    "speeds": PROCESSED / "speeds.csv",                         # von 01
-    "supermarkets": PROCESSED / "supermarkets.gpkg",            # von 02
-    "network": PROCESSED / "walk_network_graz.graphml",            # von 03
-    "districts": PROCESSED / "districts.gpkg",                      # von 03
-    "residential_buildings": PROCESSED / "residential_buildings.gpkg",            # von 03
-    "results_buildings": PROCESSED / "results_buildings.gpkg",  # von 04
-    "results_models": PROCESSED / "results_models.csv",     # von 04
-    "sensitivity": PROCESSED / "sensitivity.csv",           # von 04
+    "districts_csv": RAW / "districts_population.csv",            # in 00
+    "speeds": PROCESSED / "speeds.csv",                         # in 01
+    "supermarkets": PROCESSED / "supermarkets.gpkg",            # in 02
+    "network": PROCESSED / "walk_network_graz.graphml",            # in 03
+    "districts": PROCESSED / "districts.gpkg",                      # in 03
+    "residential_buildings": PROCESSED / "residential_buildings.gpkg",            # in 03
+    "results_buildings": PROCESSED / "results_buildings.gpkg",  # in 04
+    "results_models": PROCESSED / "results_models.csv",     # in 04
+    "sensitivity": PROCESSED / "sensitivity.csv",           # in 04
 }
 
 # ----------------------------------------------------------------------------
