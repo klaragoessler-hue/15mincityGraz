@@ -127,30 +127,30 @@ def _(CRS, DATA, area_wgs, osm_load, ox):
 @app.cell
 def _(CRS, DATA, check_input, graz_wgs, osm_load, ox, pd):
 
-        # ------------------------------------------------------------------
-        # 3. BEZIRKE + EINWOHNER
-        # ------------------------------------------------------------------
-        # Die 17 Grazer Bezirke sind in OSM Verwaltungsgrenzen mit admin_level = 9.
-        # Wir fragen direkt nach admin_level=9 (nicht nach allen Verwaltungsgrenzen),
-        # sonst würde OSMnx auch die riesigen Grenzen von Österreich und der Steiermark laden.
+    # ------------------------------------------------------------------
+    # 3. BEZIRKE + EINWOHNER
+    # ------------------------------------------------------------------
+    # Die 17 Grazer Bezirke sind in OSM Verwaltungsgrenzen mit admin_level = 9.
+    # Wir fragen direkt nach admin_level=9 (nicht nach allen Verwaltungsgrenzen),
+    # sonst würde OSMnx auch die riesigen Grenzen von Österreich und der Steiermark laden.
     _borders = osm_load(ox.features_from_polygon, graz_wgs, tags={"admin_level": "9"})
     _borders = _borders.reset_index()
-        # Zwei Bedingungen mit & (UND) verknüpft, jede in eigenen Klammern:
-        #  - admin_level ist "9" (in OSM ist das ein Text, keine Zahl)
-        #  - die Geometrie ist eine Fläche (Polygon) und keine Linie
-        # Danach nur Name und Geometrie behalten, "name" in "district" umbenennen.
+    # Zwei Bedingungen mit & (UND) verknüpft, jede in eigenen Klammern:
+    #  - admin_level ist "9" (in OSM ist das ein Text, keine Zahl)
+    #  - die Geometrie ist eine Fläche (Polygon) und keine Linie
+    # Danach nur Name und Geometrie behalten, "name" in "district" umbenennen.
     _districts_geo = _borders[
             (_borders["admin_level"] == "9")
             & _borders.geom_type.isin(["Polygon", "MultiPolygon"])
         ][["name", "geometry"]].rename(columns={"name": "district"}).to_crs(CRS)
 
-        # Einwohner und Altersdaten aus Notebook 00 (Stadt Graz, Stand 1.1.2026)
+    # Einwohner und Altersdaten aus Notebook 00 (Stadt Graz, Stand 1.1.2026)
     _csv = pd.read_csv(check_input("districts_csv", "00"), sep=";")
-        # Zusammenführen über den Namen (die Namen in der CSV sind an OSM angepasst)
-        # how="inner": nur Bezirke behalten, die in BEIDEN Tabellen vorkommen
+    # Zusammenführen über den Namen (die Namen in der CSV sind an OSM angepasst)
+    # how="inner": nur Bezirke behalten, die in BEIDEN Tabellen vorkommen
     districts = _districts_geo.merge(_csv, on="district", how="inner")
 
-        # Kontrolle: Es müssen genau 17 sein, sonst passt ein Name nicht zusammen
+    # Kontrolle: Es müssen genau 17 sein, sonst passt ein Name nicht zusammen
     assert len(districts) == 17, f"Nur {len(districts)} Bezirke zugeordnet – Namen prüfen!"
     districts.to_file(DATA["districts"], driver="GPKG")
     districts.sort_values("district_nr")
@@ -184,27 +184,27 @@ def _(mo):
 @app.cell
 def _(CRS, DATA, WEIGHT, districts, gpd, graz_wgs, osm_load, ox, pd):
 
-        # ------------------------------------------------------------------
-        # 4. WOHNGEBÄUDE + BEVÖLKERUNGSVERTEILUNG
-        # ------------------------------------------------------------------
-        # Alle Gebäude im Stadtgebiet (OHNE Puffer: Bevölkerungszahlen gibt es nur für Graz)
+    # ------------------------------------------------------------------
+    # 4. WOHNGEBÄUDE + BEVÖLKERUNGSVERTEILUNG
+    # ------------------------------------------------------------------
+    # Alle Gebäude im Stadtgebiet (OHNE Puffer: Bevölkerungszahlen gibt es nur für Graz)
     _all = osm_load(ox.features_from_polygon, graz_wgs, tags={"building": True}).reset_index()
-        # Nur Flächen (manche Gebäude sind in OSM nur als Punkt eingetragen -> ohne Fläche)
+    # Nur Flächen (manche Gebäude sind in OSM nur als Punkt eingetragen -> ohne Fläche)
     _all = _all[_all.geom_type.isin(["Polygon", "MultiPolygon"])].to_crs(CRS)
 
     def _sp(name):
             """Spalte oder leere Spalte, falls OSM das Tag gar nicht liefert."""
             return _all[name] if name in _all.columns else pd.Series(pd.NA, index=_all.index)
 
-        # Gebäudetypen, die eindeutig Wohngebäude sind (OSM-Wiki: Key:building)
+    # Gebäudetypen, die eindeutig Wohngebäude sind (OSM-Wiki: Key:building)
     _residential_types = {"apartments", "house", "detached", "residential", "semidetached_house",
                               "terrace", "bungalow", "dormitory", "farm"}
     _type = _sp("building")
     _is_residential_type = _type.isin(_residential_types)
 
-        # building=yes mit Hausnummer, aber ohne Hinweis auf Geschäft/Büro/Gewerbe
-        # Startwert: bei allen Gebäuden "keine Nutzung gefunden" (False).
-        # |= heißt "ODER gleich": wird für irgendein Tag eine Angabe gefunden, wird es True.
+    # building=yes mit Hausnummer, aber ohne Hinweis auf Geschäft/Büro/Gewerbe
+    # Startwert: bei allen Gebäuden "keine Nutzung gefunden" (False).
+    # |= heißt "ODER gleich": wird für irgendein Tag eine Angabe gefunden, wird es True.
     _use = pd.Series(False, index=_all.index)
     for _tag in ["shop", "amenity", "office", "craft", "tourism", "industrial"]:
             _use |= _sp(_tag).notna()
@@ -212,36 +212,36 @@ def _(CRS, DATA, WEIGHT, districts, gpd, graz_wgs, osm_load, ox, pd):
 
     _residential = _all.loc[_is_residential_type | _is_address, ["building", "geometry"]].copy()
     _residential["area_m2"] = _residential.geometry.area                # Grundfläche in m²
-        # Vermerk, nach welcher Regel das Gebäude ausgewählt wurde (für die Kontrolle unten)
+    # Vermerk, nach welcher Regel das Gebäude ausgewählt wurde (für die Kontrolle unten)
     _residential["selection"] = _is_residential_type[_residential.index].map(
             {True: "residential_type", False: "yes+housenumber"})
     _residential["geometry"] = _residential.geometry.representative_point()   # Gebäude -> Punkt
 
-        # Räumlicher Join: in welchem Bezirk liegt jedes Gebäude?
-        # sjoin = "spatial join": verbindet Tabellen nicht über eine Spalte, sondern über die Lage.
-        #   predicate="within": ein Gebäudepunkt bekommt die Daten des Bezirks, IN dem er liegt
-        #   how="inner": Gebäude, die in keinem Bezirk liegen, fallen weg
-        # sjoin fügt eine Hilfsspalte "index_right" hinzu, die wir gleich wieder löschen.
+    # Räumlicher Join: in welchem Bezirk liegt jedes Gebäude?
+    # sjoin = "spatial join": verbindet Tabellen nicht über eine Spalte, sondern über die Lage.
+    #   predicate="within": ein Gebäudepunkt bekommt die Daten des Bezirks, IN dem er liegt
+    #   how="inner": Gebäude, die in keinem Bezirk liegen, fallen weg
+    # sjoin fügt eine Hilfsspalte "index_right" hinzu, die wir gleich wieder löschen.
     _residential = gpd.sjoin(
             _residential,
             districts[["district", "resident_pr", "age_70plus", "geometry"]],
             predicate="within", how="inner",
         ).drop(columns="index_right")
 
-        # Gewicht pro Gebäude: Fläche, wenn WEIGHT == "area" (einstellungen.py), sonst 1
+    # Gewicht pro Gebäude: Fläche, wenn WEIGHT == "area" (einstellungen.py), sonst 1
     _residential["weight"] = _residential["area_m2"] if WEIGHT == "area" else 1.0
-        # groupby("district")["weight"].transform("sum"): Summe der Gewichte im Bezirk.
-        # Anders als .sum() (17 Werte, einer pro Bezirk) schreibt transform die Summe
-        # ZU JEDEM GEBÄUDE, damit man direkt Zeile für Zeile teilen kann:
-        #   Gebäude  Bezirk  weight  _sum
-        #   A        Lend    200     90000
-        #   B        Lend    800     90000
+    # groupby("district")["weight"].transform("sum"): Summe der Gewichte im Bezirk.
+    # Anders als .sum() (17 Werte, einer pro Bezirk) schreibt transform die Summe
+    # ZU JEDEM GEBÄUDE, damit man direkt Zeile für Zeile teilen kann:
+    #   Gebäude  Bezirk  weight  _sum
+    #   A        Lend    200     90000
+    #   B        Lend    800     90000
     _sum = _residential.groupby("district")["weight"].transform("sum")
-        # Einwohner im Gebäude = Einwohner im Bezirk × (Gewicht des Gebäudes / Summe im Bezirk)
-        # -> Summe über alle Gebäude eines Bezirks ergibt wieder genau die Bezirksbevölkerung
+    # Einwohner im Gebäude = Einwohner im Bezirk × (Gewicht des Gebäudes / Summe im Bezirk)
+    # -> Summe über alle Gebäude eines Bezirks ergibt wieder genau die Bezirksbevölkerung
     _residential["residents"] = _residential["resident_pr"] * _residential["weight"] / _sum
 
-        # Ältere pro Gebäude = Einwohner im Gebäude × Anteil 70+ im Bezirk
+    # Ältere pro Gebäude = Einwohner im Gebäude × Anteil 70+ im Bezirk
     _residential["residents_70plus"] = (
             _residential["residents"]
             * _residential["age_70plus"]
@@ -258,9 +258,9 @@ def _(CRS, DATA, WEIGHT, districts, gpd, graz_wgs, osm_load, ox, pd):
               f" (target: {districts['resident_pr'].sum():,})")
     print("Saved:", DATA["residential_buildings"])
 
-        # Kontrolle: Pro Bezirk muss die Summe wieder die Bezirksbevölkerung ergeben
-        # .agg(neuer_name=(spalte, funktion), ...) berechnet mehrere Kennzahlen je Bezirk.
-        # Die lambda-Funktion zählt, wie viele Gebäude über die Regel "residential_type" kamen.
+    # Kontrolle: Pro Bezirk muss die Summe wieder die Bezirksbevölkerung ergeben
+    # .agg(neuer_name=(spalte, funktion), ...) berechnet mehrere Kennzahlen je Bezirk.
+    # Die lambda-Funktion zählt, wie viele Gebäude über die Regel "residential_type" kamen.
     residential_buildings.groupby("district").agg(
             buildings=("residents", "size"),
             of_which_residential_type=("selection", lambda s: int((s == "residential_type").sum())),
