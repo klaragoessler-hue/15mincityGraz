@@ -74,7 +74,7 @@ def _(G, TIMEPOINTS, buildings_network, nx, shops_network):
         _dist = nx.multi_source_dijkstra_path_length(G, _sources, weight="length") #dijkstra - weight is length
                             #starts at all open supermarkets at the same time and spreads out along graph - nearest node is reached first
         routing[f"dist_{_k}"] = routing["node"].map(_dist) #each buildings gets distance to nearest node in the graph
-    
+
         print(f"{_k} o'clock: {int(_open.sum())} open supermarkets,"
               f" median-distance {routing[f'dist_{_k}'].median():.0f} m,"
               f" not reachable: {routing[f'dist_{_k}'].isna().sum()} buildings")
@@ -92,10 +92,10 @@ def _(SPEEDS_KMH, pd, routing):
         # nr, age, season, time, key for speed
         (1, "Adults", "dry", "17", "ad_dry"),
         (2, "Elderly", "dry", "17", "old_dry"),
-        (3, "Adults", "winter", "17", "ad_winter"),
-        (4, "Adults", "dry", "07", "ad_dry"),
-        (5, "Elderly", "winter", "17", "old_winter"),
-        (6, "Elderly", "dry", "07", "old_dry"),
+        (3, "Adults", "dry", "07", "ad_dry"),
+        (4, "Elderly", "dry", "07", "old_dry"),
+        (5, "Adults", "winter", "17", "ad_winter"),
+        (6, "Elderly", "winter", "17", "old_winter"),
         (7, "Adults", "winter", "07", "ad_winter"),
         (8, "Elderly", "winter", "07", "old_winter"),
     ], columns=["model", "age", "season", "time", "speed"])
@@ -185,10 +185,10 @@ def _(districts, model_results, plt, shops_network):
     for _ax, (_nr, _time, _title) in zip(_axes.flatten(), [
             (1, "17", "Model 1: Adults, dry, 17:00"),
             (2, "17", "Model 2: Elderly, dry, 17:00"),
-            (3, "17", "Model 3: Adults, winter, 17:00"),
-            (4, "07", "Model 4: Adults, dry, 07:00"),
-            (5, "17", "Model 5: Elderly, winter, 17:00"),
-            (6, "07", "Model 6: Elderly, dry, 07:00"),
+            (3, "07", "Model 3: Adults, dry, 07:00"),
+            (4, "07", "Model 4: Elderly, dry, 07:00"),
+            (5, "17", "Model 5: Adults, winter, 17:00"),
+            (6, "17", "Model 6: Elderly, winter, 17:00"),
             (7, "07", "Model 7: Adults, winter, 07:00"),
             (8, "07", "Model 8: Elderly, winter, 07:00")]):
         districts.boundary.plot(ax=_ax, color="grey", linewidth=0.5) #district boundaries
