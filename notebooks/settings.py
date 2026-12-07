@@ -1,7 +1,6 @@
 """
-settings for all notebooks.
-
-
+settings for all notebooks
+--------------------------
 Notebooks and their outputs
 
     00_population_per_district.py    -> data/raw/districts_population.csv
@@ -14,26 +13,21 @@ Notebooks and their outputs
                                         data/processed/results_models.csv
                                         data/processed/sensitivity.csv
 """
-import time
-from datetime import datetime
-from pathlib import Path
+import time #for timeout and waiting times
+from datetime import datetime #needed for opening hours for supermarkets
+from pathlib import Path # for file path
 
-import osmnx as ox
+import osmnx as ox # for getting osm data
 
+#filepath
 # ----------------------------------------------------------------------------
-# ORDNER
-# ----------------------------------------------------------------------------
-# This file is located in <repo>/notebooks/ -> the repo folder is one level up.
-# __file__ = path of this file; .resolve() = full (absolute) path;
-# .parent = parent folder (1x: notebooks/, 2x: repo folder)
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"              # raw data (osm data stored locally)
 PROCESSED = ROOT / "data" / "processed"  # results, also stored locally
-RAW.mkdir(parents=True, exist_ok=True)
+RAW.mkdir(parents=True, exist_ok=True)  #creates folder if not existing yet, ok true - if already exists
 PROCESSED.mkdir(parents=True, exist_ok=True)
 
-# Alle Dateien, die zwischen den Notebooks weitergegeben werden.
-# Ein Notebook SCHREIBT eine Datei, ein späteres LIEST sie.
+#data handover
 DATA = {
     "districts_csv": RAW / "districts_population.csv",            # in 00
     "speeds": PROCESSED / "speeds.csv",                         # in 01
@@ -45,110 +39,79 @@ DATA = {
     "results_models": PROCESSED / "results_models.csv",     # in 04
     "sensitivity": PROCESSED / "sensitivity.csv",           # in 04
 }
+# spatial settings
+# ----------------------------------------------------------------------------
 
-# ----------------------------------------------------------------------------
-# RÄUMLICHE EINSTELLUNGEN
-# ----------------------------------------------------------------------------
-# Koordinatensystem für alle Berechnungen: UTM Zone 33N.
-# WARUM: Koordinaten in METERN -> Distanzen, Flächen und Puffer direkt in m.
-CRS = "EPSG:32633"
+CRS = "EPSG:32633" #coordinate system UTM Zone 33N in meters 
 
-# Untersuchungsgebiet: Stadt Graz. Für Wegenetz und Supermärkte zusätzlich 2 km Puffer,
-# damit Supermärkte knapp hinter der Stadtgrenze (Seiersberg, Raaba ...) mitzählen.
-PLACE = "Graz, Austria"
-BUFFER_M = 2000
+PLACE = "Graz, Austria" #study area
+BUFFER_M = 2000 #buffer for locations near city boarder in m
 
+
+# model settings
 # ----------------------------------------------------------------------------
-# MODELL-EINSTELLUNGEN
-# ----------------------------------------------------------------------------
-# Zeitpunkte für die Öffnungszeiten: ein normaler Dienstag (kein Feiertag).
-# Paper: 17:00 und 06:00. In Österreich hat um 06:00 fast nichts offen -> 07:00.
-# Der Schlüssel ("17", "07") taucht in Spaltennamen auf: offen_17, dist_07 ...
+#opening hours - set to 7-17 o'clock
 TIMEPOINTS = {
     "17": datetime(2026, 11, 10, 17, 0),
     "07": datetime(2026, 11, 10, 7, 0),
 }
 
-# Supermärkte OHNE Öffnungszeiten in OSM: WH = Without
-#   False -> gelten als geschlossen (vorsichtig)   True -> gelten als offen (großzügig)
-WH_MISSES_AS_OPEN = False
+OH_MISSES_AS_OPEN = False #supermarkets whithout opening hours in OSM treated as closed
 
-# Verteilung der Bezirksbevölkerung auf Wohngebäude:
-#   "flaeche" -> proportional zur Grundfläche   "gleich" -> jedes Gebäude gleich viele
-WEIGHT = "area"
+WEIGHT = "area" # Distribution of district population to buildings (own step, not in the paper
 
-# Gehzeit-Grenzen für die Auswertung in Minuten (wie im Paper)
-BORDERS_MIN = [10, 15, 20]
+BORDERS_MIN = [10, 15, 20] #walking boaders minumim in minutes
 
-# Messdaten der Gehgeschwindigkeiten (Original-Repo der Autor:innen, Apache 2.0)
 SPEED_URL = ("https://raw.githubusercontent.com/DigitalGeographyLab/"
-             "15_minute_city_for_all_article/HEAD/data/")
-
-# ----------------------------------------------------------------------------
-# OSMnx: CACHE und ROBUSTE DOWNLOADS
-# ----------------------------------------------------------------------------
-# use_cache: jede Antwort der OSM-Server wird in data/raw/osmnx_cache gespeichert.
-# Beim nächsten Lauf wird die lokale Datei verwendet statt neu zu laden.
-ox.settings.use_cache = True
-ox.settings.cache_folder = str(RAW / "osmnx_cache")
-ox.settings.requests_timeout = 600
-ox.settings.log_console = False
-
-# Die öffentlichen Overpass-Server (liefern die OSM-Daten) sind oft überlastet
-# ("502 ... server is currently at capacity"). Dann probieren wir es erneut
-# und weichen auf Spiegelserver mit denselben Daten aus.
-OVERPASS_SERVER = [
-    "https://overpass-api.de/api",                    # Hauptserver
-    "https://maps.mail.ru/osm/tools/overpass/api",    # Spiegelserver
-    "https://overpass.private.coffee/api",            # Spiegelserver
-]
+             "15_minute_city_for_all_article/HEAD/data/") #URL for walking speed data from original code
 
 
-# *args / **kwargs nehmen beliebig viele weitere Argumente an und reichen sie
-# unverändert an die OSMnx-Funktion weiter (z. B. das Polygon und tags={...}).
-def osm_load(function, *args, attempts_per_server=2, **kwargs):
-    """Ruft eine OSMnx-Downloadfunktion auf und wiederholt sie bei Serverfehlern.
+# OSMnx: settings
+# -------------------------------------
 
-    Beispiel:  osm_load(ox.features_from_polygon, polygon, tags={"shop": "supermarket"})
-    """
+ox.settings.use_cache = True #saves locally, used if runned again
+ox.settings.cache_folder = str(RAW / "osmnx_cache") #folder directory
+ox.settings.requests_timeout = 600 #600s timeout
+ox.settings.log_console = False #no detailed OSM messages
+
+
+OVERPASS_SERVER = [                                 
+    "https://overpass-api.de/api",                    # main server
+    "https://maps.mail.ru/osm/tools/overpass/api",    # mirror
+    "https://overpass.private.coffee/api",            # mirrir 
+] #if main is overloaded osm_load() retries and falls back to mirror servers with the same data
+
+
+# *args   = collects all extra values without a name (e.g. the polygon)
+# **kwargs = collects all extra values with a name (e.g. tags={...}, network_type="walk")
+# Both are passed on unchanged to the OSMnx function
+def osm_load(function, *args, attempts_per_server=2, **kwargs): #OSMnx download function and retries it on server errors, 2 trys per server
     last_error = None
-    for server in OVERPASS_SERVER:
-        ox.settings.overpass_url = server
-        # Nur der Hauptserver hat den Status-Endpunkt, über den OSMnx Wartezeiten abfragt
+    for server in OVERPASS_SERVER: #chooses every server step by step
+        ox.settings.overpass_url = server 
         ox.settings.overpass_rate_limit = server.startswith("https://overpass-api.de")
         for attempt in range(attempts_per_server):
             try:
                 return function(*args, **kwargs)
-            except Exception as error:       # Serverfehler, Zeitüberschreitung ...
+            except Exception as error:       # time out error..
                 last_error = error
                 print(f"  OSM-Server {server} not available ({type(error).__name__}),"
                       " next attempt ...")
-                # Wartezeit wächst mit jedem Versuch: 15 s, 30 s, ...
-                time.sleep(15 * (attempt + 1))
-    # Alle Server und Versuche erfolglos -> den letzten Fehler anzeigen
-    raise last_error
+                time.sleep(15 * (attempt + 1)) #time gets longer each time it fails
+    raise last_error #if every server fails
 
 
-def study_area():
-    """city borders of Graz (from OSM) and the area with buffer.
-
-    Return:
-        graz       GeoDataFrame of the city borders in the project-CRS (EPSG:32633)
-        graz_wgs   Polygon of the city in WGS84    -> for OSM-Downloads in the city area
-        area_wgs Polygon city + buffer, WGS84 -> for OSM-Downloads with buffer
-    (OSMnx expects Polygons for Downloads in WGS84 = Longitude/Latitude.)
-    """
-    graz = ox.geocode_to_gdf(PLACE).to_crs(CRS)
-    gebiet = graz.buffer(BUFFER_M)               # Puffer in Metern -> geht nur im Meter-CRS
-    graz_wgs = graz.to_crs(4326).geometry.iloc[0]
-    area_wgs = gebiet.to_crs(4326).iloc[0]
-    return graz, graz_wgs, area_wgs
+def study_area(): #study area
+    graz = ox.geocode_to_gdf(PLACE).to_crs(CRS) #gdf of city boundary to utm in meters
+    graz_area = graz.buffer(BUFFER_M)            #buffer
+    graz_wgs = graz.to_crs(4326).geometry.iloc[0] #gdf of graz back to wgs
+    graz_area_wgs = graz_area.to_crs(4326).iloc[0] #buffer in wgs
+    return graz, graz_wgs, graz_area_wgs
 
 
-def check_input(key, notebook):
-    """Bricht mit einer verständlichen Meldung ab, wenn eine Eingabedatei fehlt."""
-    file = DATA[key]
+def check_input(key, notebook): #stops if infput file is missing
+    file = DATA[key] #name of missing data
     if not file.exists():
         raise FileNotFoundError(
-            f"{file.name} fehlt. Bitte zuerst Notebook {notebook} ausführen.")
+            f"{file.name} not found. run {notebook} first.")
     return file
