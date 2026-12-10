@@ -37,8 +37,7 @@ DATA = {
     "residential_buildings": PROCESSED / "residential_buildings.gpkg",            # in 03
     "results_buildings": PROCESSED / "results_buildings.gpkg",  # in 04
     "results_models": PROCESSED / "results_models.csv",     # in 04
-    "sensitivity": PROCESSED / "sensitivity.csv",           # in 04
-}
+    "sensitivity": PROCESSED / "sensitivity.csv", }          # in 04
 # spatial settings
 # ----------------------------------------------------------------------------
 
@@ -53,8 +52,7 @@ BUFFER_M = 2000 #buffer for locations near city boarder in m
 #opening hours - set to 7-17 o'clock
 TIMEPOINTS = {
     "17": datetime(2026, 11, 10, 17, 0),
-    "07": datetime(2026, 11, 10, 7, 0),
-}
+    "07": datetime(2026, 11, 10, 7, 0),}
 
 OH_MISSES_AS_OPEN = False #supermarkets whithout opening hours in OSM treated as closed
 
@@ -79,7 +77,7 @@ OVERPASS_SERVER = [
     "https://overpass-api.de/api",                    # main server
     "https://maps.mail.ru/osm/tools/overpass/api",    # mirror
     "https://overpass.private.coffee/api",            # mirrir 
-] #if main is overloaded osm_load() retries and falls back to mirror servers with the same data
+    ] #if main is overloaded osm_load() retries and falls back to mirror servers with the same data
 
 
 # *args   = collects all extra values without a name (e.g. the polygon)
