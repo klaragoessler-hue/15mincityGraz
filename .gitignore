@@ -229,3 +229,6 @@ data/processed/*
 
 # marimo cache
 __marimo__/
+
+# Office lock files
+~$*

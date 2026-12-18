@@ -33,7 +33,7 @@ DATA = {
     "supermarkets": PROCESSED / "supermarkets.gpkg",            # in 02
     "network": PROCESSED / "walk_network_graz.graphml",            # in 03
     "districts": PROCESSED / "districts.gpkg",                      # in 03
-    "residential_buildings": PROCESSED / "residential_buildings.gpkg",            # in 03
+    "residential_buildings": PROCESSED / "residential_buildings.gpkg",      # in 03
     "results_buildings": PROCESSED / "results_buildings.gpkg",  # in 04
     "results_models": PROCESSED / "results_models.csv", }     # in 04
 # spatial settings
