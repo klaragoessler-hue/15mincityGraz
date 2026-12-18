@@ -10,7 +10,6 @@ def _():
     # ------------------------------------------------------------------
 
     import marimo as mo
-    import numpy as np #for speeds
     import pandas as pd #tables
     import geopandas as gpd #geodata
     import networkx as nx #graphes --dijkstra
@@ -18,7 +17,7 @@ def _():
     import matplotlib.pyplot as plt
     from settings import DATA, BORDERS_MIN, TIMEPOINTS, check_input #fro settings
 
-    return BORDERS_MIN, DATA, TIMEPOINTS, check_input, gpd, np, nx, ox, pd, plt
+    return BORDERS_MIN, DATA, TIMEPOINTS, check_input, gpd, nx, ox, pd, plt
 
 
 @app.cell
@@ -85,7 +84,7 @@ def _(G, TIMEPOINTS, buildings_network, nx, shops_network):
 def _(SPEEDS_KMH, pd, routing):
     # the 8 models: walking time = distance / walking speed
     # ------------------------------------------------
-    # numbering as in the paper (Fig. 2 / Fig. 4): 1 = best case, 8 = worst case
+    # own numbering (dry -> winter, 17:00 -> 07:00): 1 = best case, 8 = worst case
     # "07" = early morning (paper: 06:00)
 
     MODELS = pd.DataFrame([  # table of the 8 models
@@ -117,8 +116,8 @@ def _(BORDERS_MIN, MODELS, model_results, pd):
     _res = model_results["residents"] #residents per building from 03
     _res70 = model_results["residents_70plus"]  #70+ share per building
 
-    # Helsinki results from the original (15 min, % of total population) for comparison
-    _helsinki_15 = {1: 93.4, 2: 88.5, 3: 91.8, 4: 45.0, 5: 85.9, 6: 38.0, 7: 42.2, 8: 34.4}
+    # Helsinki results from the original (15 min, % of total population), matched to our model order
+    _helsinki_15 = {1: 93.4, 2: 88.5, 3: 45.0, 4: 38.0, 5: 91.8, 6: 85.9, 7: 42.2, 8: 34.4}
 
     _lines = []
     for _, _m in MODELS.iterrows(): #8loops one per model
@@ -159,25 +158,6 @@ def _(model_results, pd):
 
 
 @app.cell
-def _(TIMEPOINTS, model_results, np, pd):
-    #sensitivity -- how much does the result depend on walkiing speeds?
-    # ------------------------------------------------------------------
-
-    _res = model_results["residents"] #res per building
-    _lines = []
-
-    for _kmh in np.round(np.arange(3.0, 6.01, 0.1), 1): ##loop over walkingspeeds
-        _z = {"km/h": _kmh} #resultsrow one row per speeds
-        for _k in TIMEPOINTS: #for two timepoitns
-            _min = model_results[f"dist_{_k}"] / (_kmh * 1000 / 60) #walkingtime in min
-            _z[f"{_k} o'clock (%)"] = round(100 * _res[_min <= 15].sum() / _res.sum(), 1) #% of residents under 15min
-        _lines.append(_z)
-    sensitivity = pd.DataFrame(_lines)
-    sensitivity
-    return (sensitivity,)
-
-
-@app.cell
 def _(districts, model_results, plt, shops_network):
     #maps for controlling
     #-----------------------
@@ -206,7 +186,7 @@ def _(districts, model_results, plt, shops_network):
 
 
 @app.cell
-def _(DATA, MODELS, model_results, results_table, sensitivity):
+def _(DATA, MODELS, model_results, results_table):
     ###save 
     # --------------------------
     _columns = (["building", "selection", "district", "area_m2", "residents", "residents_70plus",
@@ -214,7 +194,6 @@ def _(DATA, MODELS, model_results, results_table, sensitivity):
                 + [f"min_m{n}" for n in MODELS["model"]] + ["geometry"])
     model_results[_columns].to_file(DATA["results_buildings"], driver="GPKG") #buildings with walking times
     results_table.to_csv(DATA["results_models"], sep=";", index=False) #results of each model as csv
-    sensitivity.to_csv(DATA["sensitivity"], sep=";", index=False) #sensitivity
     print("Saved:", DATA["results_buildings"].parent)
     return
 

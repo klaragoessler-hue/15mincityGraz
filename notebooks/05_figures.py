@@ -42,10 +42,8 @@ def _(ROOT, check_input, gpd, ox, pd):
 
     results = gpd.read_file(check_input("results_buildings", "04"))  # one point per residential building, walking times min_m1 ... min_m8
     models = pd.read_csv(check_input("results_models", "04"), sep=";")  # result table of the 8 models
-    sensitivity = pd.read_csv(check_input("sensitivity", "04"), sep=";") #sensitivity
     districts = gpd.read_file(check_input("districts", "03")) #dinstrict boundaries
     shops = gpd.read_file(check_input("supermarkets", "02")) #open supermarkets
-    speeds = pd.read_csv(check_input("speeds", "01"), sep=";") #walkingspeeds
     G = ox.load_graphml(check_input("network", "03"))  # walking network
 
     FIGURES = ROOT / "figures"  # output folder
@@ -60,17 +58,7 @@ def _(ROOT, check_input, gpd, ox, pd):
                        zip(models["model"], models["age"], models["season"], models["time"])]
 
     print(f"{len(results):,} buildings, {len(models)} models, {len(shops)} supermarkets")
-    return (
-        COLOURS,
-        FIGURES,
-        G,
-        districts,
-        models,
-        results,
-        sensitivity,
-        shops,
-        speeds,
-    )
+    return COLOURS, FIGURES, G, districts, models, results, shops
 
 
 @app.cell
@@ -279,21 +267,21 @@ def _(
 def _(FIGURES, models, np, plt):
     # figure E: Graz vs. Helsinki - share of population with a supermarket within 15 min
     # ------------------------------------------------------------------
-    # Helsinki values from the original script (barplotDictALL, share of TOTAL population)
+    # Helsinki values from the paper (share of TOTAL population), matched in notebook 04
     _x = np.arange(len(models))
     _w = 0.38  # bar width
     _fig, _ax = plt.subplots(figsize=(13, 6))
-    _b1 = _ax.bar(_x, models["Population ≤15 min (%)"], _w, color="#e17b16")#label="Graz (early = 07:00)", 
-    #_b2 = _ax.bar(_x + _w / 2, models["Helsinki ≤15 min (%)"], _w, label="Helsinki (early = 06:00)", color="#4b0c6b")
+    _b1 = _ax.bar(_x - _w / 2, models["Population ≤15 min (%)"], _w, label="Graz (early = 07:00)", color="#e17b16")
+    _b2 = _ax.bar(_x + _w / 2, models["Helsinki ≤15 min (%)"], _w, label="Helsinki (early = 06:00)", color="#4b0c6b")
     _ax.bar_label(_b1, fmt="%.0f", fontsize=9)  # value above each bar
-    #_ax.bar_label(_b2, fmt="%.0f", fontsize=9)
+    _ax.bar_label(_b2, fmt="%.0f", fontsize=9)
     _ax.set_xticks(_x)
     _ax.set_xticklabels([f"M{m}\n{a}\n{s}\n{t}" for m, a, s, t in
                          zip(models["model"], models["age"], models["season"], models["time"])], fontsize=9)
     _ax.set_ylabel("Share of the population (%)")
-    _ax.set_ylim(0, 105)
-    #_ax.legend()
-    _ax.set_title("E – Supermarket within 15 min on foot in Graz", loc="left")
+    _ax.set_ylim(0, 115)
+    _ax.legend(loc="upper center", ncol=2, frameon=False)
+    _ax.set_title("E – Supermarket within 15 min on foot: Graz vs. Helsinki", loc="left")
     plt.tight_layout()
     _fig.savefig(FIGURES / "E_graz_vs_helsinki.png", dpi=200, bbox_inches="tight")
     _fig
@@ -301,32 +289,8 @@ def _(FIGURES, models, np, plt):
 
 
 @app.cell
-def _(FIGURES, plt, sensitivity, speeds):
-    # figure F: sensitivity - share <= 15 min depending on walking speed
-    # ------------------------------------------------------------------
-    _fig, _ax = plt.subplots(figsize=(10, 6))
-    _ax.plot(sensitivity["km/h"], sensitivity["17 o'clock (%)"], marker="o", markersize=3, label="17:00", color="#fb9a07")
-    _ax.plot(sensitivity["km/h"], sensitivity["07 o'clock (%)"], marker="o", markersize=3, label="07:00", color="#4b0c6b")
-    # the 4 speeds of the models as vertical lines
-    _names = {"ad_dry": "Adults dry", "old_dry": "Elderly dry", "ad_winter": "Adults winter", "old_winter": "Elderly winter"}
-    for _, _s in speeds.iterrows():
-        _ax.axvline(_s["kmh"], color="grey", linestyle=":")
-        _ax.text(_s["kmh"], 102, _names[_s["key"]], rotation=90, va="bottom", ha="center", fontsize=8)
-    _ax.set_xlabel("Assumed walking speed (km/h)")
-    _ax.set_ylabel("Share of population with supermarket ≤ 15 min (%)")
-    _ax.set_ylim(0, 100)
-    _ax.grid(alpha=0.3)
-    _ax.legend(loc="lower right")
-    _ax.set_title("F – How much does the result depend on walking speed?", loc="left", pad=70)
-    plt.tight_layout()
-    _fig.savefig(FIGURES / "F_sensitivity.png", dpi=200, bbox_inches="tight")
-    _fig
-    return
-
-
-@app.cell
 def _(FIGURES, districts, plt, results, share):
-    # figure G: accessibility per district (own addition)
+    # figure F: accessibility per district (own addition)
     # ------------------------------------------------------------------
     # per district: share of residents with supermarket <= 15 min, model 1 and model 8
     _map = districts[["district", "geometry"]].copy()
@@ -344,16 +308,16 @@ def _(FIGURES, districts, plt, results, share):
             _ax.annotate(f"{_r['district']}\n{_r[_col]:.0f}%", (_p.x, _p.y), ha="center", va="center", fontsize=7)
         _ax.set_title(_title, loc="left")
         _ax.set_axis_off()
-    _fig.suptitle("G – Share of population with a supermarket within 15 min, by district", fontsize=16)
+    _fig.suptitle("F – Share of population with a supermarket within 15 min, by district", fontsize=16)
     plt.tight_layout()
-    _fig.savefig(FIGURES / "G_districts.png", dpi=200, bbox_inches="tight")
+    _fig.savefig(FIGURES / "F_districts.png", dpi=200, bbox_inches="tight")
     _fig
     return
 
 
 @app.cell
 def _(FIGURES, np, plt, results):
-    # figure H: realistic view - under 70 with adult speed, 70+ with elderly speed (own addition)
+    # figure G: realistic view - under 70 with adult speed, 70+ with elderly speed (own addition)
     # ------------------------------------------------------------------
     _under70 = results["residents"] - results["residents_70plus"]  # residents younger than 70
     _over70 = results["residents_70plus"]
@@ -366,7 +330,7 @@ def _(FIGURES, np, plt, results):
     _w = 0.38  # bar width
     _fig, _ax = plt.subplots(figsize=(10, 5))
     _b1 = _ax.bar(_x - _w / 2, _young, _w, label="under 70 (adult speed, dry = 5.16 km/h, winter = 4.78 km/h)", color="#e17b16")
-    _b2 = _ax.bar(_x + _w / 2, _old, _w, label="70+ (elderly speed, dry = 4.26 km/h, winter =3.98 km/h)", color="#4b0c6b")
+    _b2 = _ax.bar(_x + _w / 2, _old, _w, label="70+ (elderly speed, dry = 4.26 km/h, winter = 3.98 km/h)", color="#4b0c6b")
     _ax.bar_label(_b1, fmt="%.0f", fontsize=9)  # value above each bar
     _ax.bar_label(_b2, fmt="%.0f", fontsize=9)
     _ax.set_xticks(_x)
@@ -374,9 +338,9 @@ def _(FIGURES, np, plt, results):
     _ax.set_ylabel("Share of the age group (%)")
     _ax.set_ylim(0, 105)
     _ax.legend()
-    _ax.set_title("H – Open supermarket within 15 min: adults vs. elderly", loc="left")
+    _ax.set_title("G – Open supermarket within 15 min: under 70 vs. 70+", loc="left")
     plt.tight_layout()
-    _fig.savefig(FIGURES / "H_age_groups.png", dpi=200, bbox_inches="tight")
+    _fig.savefig(FIGURES / "G_age_groups.png", dpi=200, bbox_inches="tight")
     _fig
     return
 

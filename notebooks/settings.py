@@ -11,7 +11,6 @@ Notebooks and their outputs
                                         data/processed/residential_buildings.gpkg
     04_accessibility.py             ->  data/processed/results_buildings.gpkg
                                         data/processed/results_models.csv
-                                        data/processed/sensitivity.csv
 """
 import time #for timeout and waiting times
 from datetime import datetime #needed for opening hours for supermarkets
@@ -36,8 +35,7 @@ DATA = {
     "districts": PROCESSED / "districts.gpkg",                      # in 03
     "residential_buildings": PROCESSED / "residential_buildings.gpkg",            # in 03
     "results_buildings": PROCESSED / "results_buildings.gpkg",  # in 04
-    "results_models": PROCESSED / "results_models.csv",     # in 04
-    "sensitivity": PROCESSED / "sensitivity.csv", }          # in 04
+    "results_models": PROCESSED / "results_models.csv", }     # in 04
 # spatial settings
 # ----------------------------------------------------------------------------
 
