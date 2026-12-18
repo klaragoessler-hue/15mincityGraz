@@ -283,17 +283,17 @@ def _(FIGURES, models, np, plt):
     _x = np.arange(len(models))
     _w = 0.38  # bar width
     _fig, _ax = plt.subplots(figsize=(13, 6))
-    _b1 = _ax.bar(_x - _w / 2, models["Population ≤15 min (%)"], _w, label="Graz (early = 07:00)", color="#cf4346")
-    _b2 = _ax.bar(_x + _w / 2, models["Helsinki ≤15 min (%)"], _w, label="Helsinki (early = 06:00)", color="#4b0c6b")
+    _b1 = _ax.bar(_x, models["Population ≤15 min (%)"], _w, color="#e17b16")#label="Graz (early = 07:00)", 
+    #_b2 = _ax.bar(_x + _w / 2, models["Helsinki ≤15 min (%)"], _w, label="Helsinki (early = 06:00)", color="#4b0c6b")
     _ax.bar_label(_b1, fmt="%.0f", fontsize=9)  # value above each bar
-    _ax.bar_label(_b2, fmt="%.0f", fontsize=9)
+    #_ax.bar_label(_b2, fmt="%.0f", fontsize=9)
     _ax.set_xticks(_x)
     _ax.set_xticklabels([f"M{m}\n{a}\n{s}\n{t}" for m, a, s, t in
                          zip(models["model"], models["age"], models["season"], models["time"])], fontsize=9)
     _ax.set_ylabel("Share of the population (%)")
     _ax.set_ylim(0, 105)
-    _ax.legend()
-    _ax.set_title("E – Supermarket within 15 min on foot: Graz and Helsinki", loc="left")
+    #_ax.legend()
+    _ax.set_title("E – Supermarket within 15 min on foot in Graz", loc="left")
     plt.tight_layout()
     _fig.savefig(FIGURES / "E_graz_vs_helsinki.png", dpi=200, bbox_inches="tight")
     _fig
@@ -347,6 +347,36 @@ def _(FIGURES, districts, plt, results, share):
     _fig.suptitle("G – Share of population with a supermarket within 15 min, by district", fontsize=16)
     plt.tight_layout()
     _fig.savefig(FIGURES / "G_districts.png", dpi=200, bbox_inches="tight")
+    _fig
+    return
+
+
+@app.cell
+def _(FIGURES, np, plt, results):
+    # figure H: realistic view - under 70 with adult speed, 70+ with elderly speed (own addition)
+    # ------------------------------------------------------------------
+    _under70 = results["residents"] - results["residents_70plus"]  # residents younger than 70
+    _over70 = results["residents_70plus"]
+    _cases = [("dry\n17:00", 1, 2), ("winter\n17:00", 5, 6),
+              ("dry\n07:00", 3, 4), ("winter\n07:00", 7, 8)]  # (label, adult model, elderly model)
+    _young = [100 * _under70[results[f"min_m{a}"] <= 15].sum() / _under70.sum() for _, a, _e in _cases]
+    _old = [100 * _over70[results[f"min_m{e}"] <= 15].sum() / _over70.sum() for _, _a, e in _cases]
+
+    _x = np.arange(len(_cases))
+    _w = 0.38  # bar width
+    _fig, _ax = plt.subplots(figsize=(10, 5))
+    _b1 = _ax.bar(_x - _w / 2, _young, _w, label="under 70 (adult speed, dry = 5.16 km/h, winter = 4.78 km/h)", color="#e17b16")
+    _b2 = _ax.bar(_x + _w / 2, _old, _w, label="70+ (elderly speed, dry = 4.26 km/h, winter =3.98 km/h)", color="#4b0c6b")
+    _ax.bar_label(_b1, fmt="%.0f", fontsize=9)  # value above each bar
+    _ax.bar_label(_b2, fmt="%.0f", fontsize=9)
+    _ax.set_xticks(_x)
+    _ax.set_xticklabels([c[0] for c in _cases])
+    _ax.set_ylabel("Share of the age group (%)")
+    _ax.set_ylim(0, 105)
+    _ax.legend()
+    _ax.set_title("H – Open supermarket within 15 min: adults vs. elderly", loc="left")
+    plt.tight_layout()
+    _fig.savefig(FIGURES / "H_age_groups.png", dpi=200, bbox_inches="tight")
     _fig
     return
 
